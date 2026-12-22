@@ -1,0 +1,39 @@
+# Blueprint de Render (sin probar en este entorno). El repo debe tener backend/ y frontend/ en la raíz.
+services:
+  - type: web
+    name: onmoving-backend
+    env: node
+    rootDir: backend
+    buildCommand: npm ci && npx prisma generate && npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: onmoving-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_URL
+        value: https://onmoving-frontend.onrender.com
+
+  - type: web
+    name: onmoving-frontend
+    env: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite      # necesario para las rutas de React Router (/login, /track/XXX...)
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        value: https://onmoving-backend.onrender.com/api
+
+databases:
+  - name: onmoving-db
+    databaseName: onmoving
+    user: onmoving

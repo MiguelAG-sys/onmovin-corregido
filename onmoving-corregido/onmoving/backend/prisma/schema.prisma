@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CLIENT
+  WAREHOUSE
+  DRIVER
+  ADMIN
+}
+
+enum PackageStatus {
+  PENDING
+  RECEIVED
+  IN_WAREHOUSE
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+  RETURNED
+}
+
+enum PackageType {
+  STANDARD
+  XL
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  password      String
+  name          String
+  rut           String?  @unique
+  phone         String?
+  role          Role     @default(CLIENT)
+  company       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  packagesSent   Package[]  @relation("Sender")
+  assignedRoutes   Route[]   @relation("Driver")
+  auditLogs        AuditLog[]
+}
+
+model Package {
+  id              String        @id @default(uuid())
+  trackingNumber  String        @unique
+  senderId        String
+  recipientName   String
+  recipientPhone  String
+  recipientAddress String
+  recipientRut    String?
+  weight          Float
+  length          Float?
+  width           Float?
+  height          Float?
+  description     String?       // Solo visible para bodega y admin
+  type            PackageType   @default(STANDARD)
+  status          PackageStatus @default(PENDING)
+  qrCode          String?       // Base64 o path
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deliveredAt     DateTime?
+  failedReason    String?
+  proofPhoto      String?
+  signature       String?       // Base64
+  deliveryLat     Float?
+  deliveryLng     Float?
+
+  sender          User          @relation("Sender", fields: [senderId], references: [id])
+  routeId         String?
+  route           Route?        @relation(fields: [routeId], references: [id])
+  events          PackageEvent[]
+}
+
+model PackageEvent {
+  id        String        @id @default(uuid())
+  packageId String
+  status    PackageStatus
+  message   String
+  lat       Float?
+  lng       Float?
+  createdAt DateTime      @default(now())
+  package   Package       @relation(fields: [packageId], references: [id], onDelete: Cascade)
+}
+
+model Route {
+  id          String   @id @default(uuid())
+  name        String
+  driverId    String?
+  date        DateTime
+  status      String   @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
+  optimized   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  driver      User?    @relation("Driver", fields: [driverId], references: [id])
+  packages    Package[]
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  action    String
+  details   String?
+  ip        String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+}
